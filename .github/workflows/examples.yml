@@ -1,0 +1,33 @@
+# Builds and runs the course examples on every push, so the code in the course keeps compiling.
+name: examples
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build all examples (warnings are errors)
+        run: |
+          cmake -S . -B build
+          cmake --build build -j
+      - name: Run the examples
+        run: |
+          for exe in build/[0-9][0-9]_*; do
+            [ -x "$exe" ] && [ -f "$exe" ] || continue
+            case "$exe" in *14_checks) continue ;; esac   # ends in a deliberate fault
+            echo "::group::$exe"; "$exe"; echo "::endgroup::"
+          done
+      - name: Chapter 12 unit tests (GoogleTest)
+        run: |
+          cmake -S 12-Testing-embedded-C++/examples -B build-tests
+          cmake --build build-tests -j
+          ctest --test-dir build-tests --output-on-failure
+      - name: make and CMake demos of chapter 01
+        working-directory: 01-Requirements-for-C++-in-embedded-systems/3-Compilation-basics
+        run: |
+          make -C make_demo && ./make_demo/app
+          cmake -S cmake_demo -B cmake_demo/build && cmake --build cmake_demo/build && ./cmake_demo/build/app
