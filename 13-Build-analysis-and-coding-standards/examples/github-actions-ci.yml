@@ -1,0 +1,45 @@
+# Example workflow: copy to .github/workflows/ci.yml in a firmware repository.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+      - name: Build (warnings are errors)
+        run: cmake --build build -j
+      - name: Unit tests
+        run: ctest --test-dir build --output-on-failure
+      - name: clang-tidy
+        run: run-clang-tidy -p build -quiet
+      - name: cppcheck
+        run: |
+          sudo apt-get install -y cppcheck
+          cppcheck --project=build/compile_commands.json --enable=warning,style,performance,portability \
+                   --error-exitcode=1 --inline-suppr --suppress=missingIncludeSystem
+
+  firmware:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Arm GNU toolchain
+        run: sudo apt-get install -y gcc-arm-none-eabi
+      - name: Cross build
+        run: |
+          cmake -S firmware -B build-arm -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi.cmake -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-arm -j
+      - name: Size report
+        run: arm-none-eabi-size build-arm/*.elf | tee size.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: |
+            build-arm/*.elf
+            build-arm/*.map
+            size.txt

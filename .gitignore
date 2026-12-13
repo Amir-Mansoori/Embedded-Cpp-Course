@@ -1,0 +1,11 @@
+# Build output
+build/
+build-*/
+*.o
+*.elf
+*.bin
+*.hex
+*.map
+
+# Example binaries built by the make demo
+01-Requirements-for-C++-in-embedded-systems/3-Compilation-basics/make_demo/app
